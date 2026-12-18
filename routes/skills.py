@@ -32,7 +32,7 @@ def add_skill(
         user = db.query(UserModel).filter(UserModel.email == email).first()
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
-            
+
         student = StudentModel(
             name=user.name,
             dept="NA",
@@ -66,9 +66,9 @@ def get_my_skills(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    """List all skills of the logged-in student."""
-    email = current_user.get("sub")
-    student = db.query(StudentModel).filter(StudentModel.email == email).first()
+    student = db.query(StudentModel).filter(
+        StudentModel.email == current_user.get("sub")
+    ).first()
     if not student:
         return []
     return db.query(SkillModel).filter(SkillModel.sid == student.sid).all()
@@ -80,13 +80,17 @@ def get_skills_by_student(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    
-    student = db.query(StudentModel).filter(StudentModel.sid == student_id).first()
-
-    if not student:
+    target_student = db.query(StudentModel).filter(StudentModel.sid == student_id).first()
+    if not target_student:
         raise HTTPException(status_code=404, detail="Student not found")
-    
-    return db.query(SkillModel).filter(SkillModel.sid == student_id).all()
+
+    if current_user.get("role") != "admin":
+        current_student = _get_student_by_user(current_user, db)
+        if current_student.sid != target_student.sid:
+            raise HTTPException(status_code=403, detail="Not allowed to view this student's skills")
+
+    return db.query(SkillModel).filter(SkillModel.sid == target_student.sid).all()
+
 
 @router.delete("/delete-skill/{skill_id}", status_code=200)
 def delete_skill(
@@ -94,7 +98,6 @@ def delete_skill(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    """Delete a skill. Only the owner can delete their skill."""
     student = _get_student_by_user(current_user, db)
 
     skill = db.query(SkillModel).filter(
