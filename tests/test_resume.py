@@ -25,7 +25,7 @@ def test_upload_resume_returns_saved_resume(client, token_headers, db):
 
     response = client.post(
         "/resume/upload-resume",
-        files={"file": ("resume.pdf", b"pdf bytes", "application/pdf")},
+        files={"file": ("resume.pdf", b"%PDF-1.4\\nvalid test fixture", "application/pdf")},
         headers=token_headers,
     )
 
@@ -176,3 +176,41 @@ def test_gist_model_rejects_empty_input(client, token_headers, db):
 
     assert response.status_code == 400
     assert response.json()["detail"] == "The payload is empty"
+
+def test_student_cannot_update_another_students_resume(client, token_headers, db):
+    owner = Student(
+        name="Other Student",
+        dept="CS",
+        email="other-resume@example.com",
+        year=2,
+        cgpa=8.0,
+        domain="Engineering",
+    )
+    db.add(owner)
+    db.commit()
+    db.refresh(owner)
+    db.add(Resume(
+        sid=owner.sid,
+        public_id="resume-private",
+        file_name="private.pdf",
+        file_data=b"%PDF-1.4 private",
+    ))
+    db.commit()
+
+    response = client.put(
+        "/resume/update-resume",
+        params={"student_id": owner.sid},
+        json={"file_name": "changed.pdf"},
+        headers=token_headers,
+    )
+    assert response.status_code == 403
+
+
+def test_upload_resume_rejects_invalid_pdf_signature(client, token_headers):
+    response = client.post(
+        "/resume/upload-resume",
+        files={"file": ("fake.pdf", b"not a PDF", "application/pdf")},
+        headers=token_headers,
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Uploaded file is not a valid PDF"
