@@ -3,7 +3,7 @@ import hmac
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from auth.auth import create_access_token, hash_password, verify_password
+from auth.auth import create_access_token, get_current_user, hash_password, verify_password
 from database.database import get_db
 from models.basemodel import Admin
 from schemas.pydantic_models import AdminCreate, AdminLogin
@@ -12,7 +12,14 @@ router = APIRouter()
 
 
 @router.post("/register", status_code=201)
-def register_admin(payload: AdminCreate, db: Session = Depends(get_db)):
+def register_admin(
+    payload: AdminCreate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+
     if payload.password != payload.correct_password:
         raise HTTPException(status_code=400, detail="Passwords do not match")
 
