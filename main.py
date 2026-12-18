@@ -22,6 +22,8 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+
+
 app = FastAPI(
     title="SkillSyncAI",
     description="A platform that syncs student skills, projects & certifications powered by AI.",
