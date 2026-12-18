@@ -1,0 +1,35 @@
+from models.basemodel import Skills, Student
+
+
+def _create_student(db, email, name):
+    student = Student(
+        name=name,
+        dept="CS",
+        email=email,
+        year=2,
+        cgpa=8.0,
+        domain="Engineering",
+    )
+    db.add(student)
+    db.commit()
+    db.refresh(student)
+    return student
+
+
+def test_student_can_view_own_skills(client, token_headers, db):
+    student = _create_student(db, "testuser@example.com", "Current Student")
+    db.add(Skills(sid=student.sid, title="Python"))
+    db.commit()
+
+    response = client.get(f"/skills/student/{student.sid}", headers=token_headers)
+    assert response.status_code == 200
+    assert [item["title"] for item in response.json()] == ["Python"]
+
+
+def test_student_cannot_view_another_students_skills(client, token_headers, db):
+    other = _create_student(db, "other-skills@example.com", "Other Student")
+    db.add(Skills(sid=other.sid, title="Private Skill"))
+    db.commit()
+
+    response = client.get(f"/skills/student/{other.sid}", headers=token_headers)
+    assert response.status_code == 403
