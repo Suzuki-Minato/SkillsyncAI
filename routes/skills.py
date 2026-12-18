@@ -1,11 +1,9 @@
-from datetime import datetime, timezone
-
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database.database import get_db
 from auth.auth import get_current_user
-from models.basemodel import Skills as SkillModel, Student as StudentModel, User as UserModel
+from models.basemodel import Skills as SkillModel, Student as StudentModel
 from schemas.pydantic_models import SkillCreate, SkillResponse
 
 router = APIRouter()
@@ -25,26 +23,8 @@ def add_skill(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    email = current_user.get("sub")
-    student = db.query(StudentModel).filter(StudentModel.email == email).first()
-
-    if not student:
-        user = db.query(UserModel).filter(UserModel.email == email).first()
-        if not user:
-            raise HTTPException(status_code=404, detail="User not found")
-
-        student = StudentModel(
-            name=user.name,
-            dept="NA",
-            email=user.email,
-            year=1,
-            cgpa=0.0,
-            domain="General",
-            created_at=datetime.now(timezone.utc),
-        )
-        db.add(student)
-        db.commit()
-        db.refresh(student)
+    # Do not fabricate academic profile data to satisfy a skill write.
+    student = _get_student_by_user(current_user, db)
 
     existing = (
         db.query(SkillModel)
@@ -99,7 +79,6 @@ def delete_skill(
     current_user: dict = Depends(get_current_user),
 ):
     student = _get_student_by_user(current_user, db)
-
     skill = db.query(SkillModel).filter(
         SkillModel.skill_id == skill_id,
         SkillModel.sid == student.sid,
