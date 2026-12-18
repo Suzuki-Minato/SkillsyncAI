@@ -1,8 +1,35 @@
+from auth.auth import hash_password
 from models.basemodel import Admin
 
 
-def test_admin_registration_hashes_password(client, db):
+def _create_admin_and_login(client, db):
+    db.add(Admin(
+        name="Root Admin",
+        email="root-admin@example.com",
+        password=hash_password("root-admin-password"),
+    ))
+    db.commit()
+    response = client.post("/admin/login", json={
+        "email": "root-admin@example.com",
+        "password": "root-admin-password",
+    })
+    assert response.status_code == 200
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def test_admin_registration_requires_admin_role(client):
     response = client.post("/admin/register", json={
+        "name": "Attacker",
+        "email": "attacker@example.com",
+        "password": "password",
+        "correct_password": "password",
+    })
+    assert response.status_code == 401
+
+
+def test_admin_registration_hashes_password(client, db):
+    headers = _create_admin_and_login(client, db)
+    response = client.post("/admin/register", headers=headers, json={
         "name": "Admin",
         "email": "admin@example.com",
         "password": "secure-admin-password",
