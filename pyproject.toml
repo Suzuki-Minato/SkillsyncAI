@@ -1,7 +1,7 @@
 [project]
 name = "skillsyncai"
 version = "0.1.0"
-description = "Add your description here"
+description = "Student profile and resume-aware AI assistance platform"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
