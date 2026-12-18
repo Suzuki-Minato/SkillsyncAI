@@ -42,6 +42,7 @@ def get_my_profile(
 
 
 @router.post("/add-student-details", response_model=StudentResponse, status_code=201)
+@router.post("/add-student", response_model=StudentResponse, status_code=201, include_in_schema=False)
 def add_student(
     student: StudentCreate,
     db: Session = Depends(get_db),
