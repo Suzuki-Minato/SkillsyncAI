@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from langchain_core.messages import HumanMessage, SystemMessage
 
@@ -18,17 +20,23 @@ def _clean_ai_content(content) -> str:
     elif isinstance(content, dict):
         return _clean_ai_content(content.get("text", content.get("content", "")))
     elif isinstance(content, list):
-        text = "\n".join(_clean_ai_content(item) for item in content if isinstance(item, (str, dict, list)))
+        text = "\n".join(
+            _clean_ai_content(item) for item in content
+            if isinstance(item, (str, dict, list))
+        )
     else:
         text = str(content)
 
-    lines = [line.rstrip() for line in text.splitlines()]
+    text = re.sub(r"```(?:markdown|md)?\s*", "", text, flags=re.IGNORECASE)
+    text = text.replace("```", "")
+    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
     return "\n".join(lines).strip()
 
 
 @router.post("/ai-chat", status_code=200)
 def resume_gist(
     payload: Resumegist,
+    resumeid: int | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
@@ -39,7 +47,10 @@ def resume_gist(
     if not student:
         raise HTTPException(status_code=404, detail="Student profile not found")
 
-    resume = db.query(Resume).filter(Resume.sid == student.sid).first()
+    resume_query = db.query(Resume).filter(Resume.sid == student.sid)
+    if resumeid is not None:
+        resume_query = resume_query.filter(Resume.r_id == resumeid)
+    resume = resume_query.first()
     if not resume or not resume.file_data:
         raise HTTPException(status_code=404, detail="Resume not found")
 
