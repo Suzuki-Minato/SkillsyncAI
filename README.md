@@ -139,13 +139,13 @@ These commands are documented entry points, not a claim that tests or builds hav
 
 ## Deployment
 
-render.yaml defines a Render API service, static frontend, and PostgreSQL database. Review the blueprint and configure all required environment variables, AI credentials, and the exact frontend CORS origin in Render before deployment.
+render.yaml defines a Render API service, static frontend, and PostgreSQL database. Review the blueprint and configure all required environment variables and AI credentials before deployment. Important: main.py currently hard-codes its CORS allow-list; render.yaml declares CORS_ORIGINS, but main.py does not currently read that variable. Update the application CORS configuration to consume the deployment origin before relying on a custom Render frontend domain.
 
 ## Security and operational notes
 
 - Keep database credentials, JWT signing keys, and AI keys out of source control.
 - Use a unique, high-entropy SECRET_KEY outside local development.
-- Restrict CORS to exact deployed frontend origins.
+- main.py currently uses a hard-coded CORS allow-list; make sure the deployed frontend origin is explicitly supported before deployment.
 - Verify ownership checks for every student-owned resource.
 - Enforce upload size/content limits and define resume retention/deletion policies.
 - Never expose real student resumes or personal information in public screenshots, fixtures, or logs.
