@@ -104,7 +104,7 @@ In a second terminal:
     npm ci
     npm run dev
 
-Vite normally serves the client at http://localhost:5173. The frontend package currently declares dev, build, and preview scripts; it does not declare a lint script. Check the frontend API client configuration before changing the backend URL.
+Vite normally serves the client at http://localhost:5173. The frontend package declares dev, build, lint, and preview scripts. Check the frontend API client configuration before changing the backend URL.
 
 ## API areas
 
