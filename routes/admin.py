@@ -1,3 +1,5 @@
+import hmac
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -34,8 +36,17 @@ def register_admin(payload: AdminCreate, db: Session = Depends(get_db)):
 @router.post("/login")
 def login_admin(payload: AdminLogin, db: Session = Depends(get_db)):
     admin = db.query(Admin).filter(Admin.email == payload.email).first()
-    if not admin or not verify_password(payload.password, admin.password):
+    if not admin:
         raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    if not verify_password(payload.password, admin.password):
+        # Before password hashing was introduced, administrator passwords
+        # were stored as plaintext. Migrate a matching legacy record on login.
+        if not isinstance(admin.password, str) or not hmac.compare_digest(payload.password, admin.password):
+            raise HTTPException(status_code=401, detail="Invalid email or password")
+
+        admin.password = hash_password(payload.password)
+        db.commit()
 
     token = create_access_token({"sub": admin.email, "role": "admin"})
     return {"access_token": token, "token_type": "bearer"}
