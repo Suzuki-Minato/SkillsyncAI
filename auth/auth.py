@@ -3,6 +3,7 @@ from pathlib import Path
 from jose import JWTError, jwt
 from fastapi import HTTPException, Header, Query
 from dotenv import load_dotenv
+from passlib.exc import InvalidHashError, UnknownHashError
 import os
 import bcrypt
 from passlib.hash import pbkdf2_sha256
@@ -20,21 +21,29 @@ def hash_password(password: str):
 
 
 def verify_password(plain_password: str, hashed_password: str):
+    if not isinstance(hashed_password, str) or not hashed_password:
+        return False
+
     if hashed_password.startswith(("$2a$", "$2b$", "$2y$", "$2x$")):
         try:
             return bcrypt.checkpw(
                 plain_password.encode("utf-8"),
                 hashed_password.encode("utf-8"),
             )
-        except ValueError:
+        except (ValueError, TypeError):
             return False
 
-    return pbkdf2_sha256.verify(plain_password, hashed_password)
+    try:
+        return pbkdf2_sha256.verify(plain_password, hashed_password)
+    except (InvalidHashError, UnknownHashError, ValueError, TypeError):
+        # Legacy plaintext administrator passwords are handled only by the
+        # administrator login migration path, never accepted here.
+        return False
 
 
 def create_access_token(data: dict):
     payload = data.copy()
-    payload['exp'] = datetime.now(timezone.utc) + timedelta(minutes=int(ACCESS_TOKEN_EXPIRE_MINUTES))
+    payload["exp"] = datetime.now(timezone.utc) + timedelta(minutes=int(ACCESS_TOKEN_EXPIRE_MINUTES))
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
